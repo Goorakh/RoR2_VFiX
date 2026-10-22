@@ -1,3 +1,7 @@
+**1.1.3 Changes:**
+
+* Updated for Hallowed Concepts.
+
 **1.1.2 Changes:**
 
 * Fixed certain effects with lights (ex. Scorch Worm projectiles, Glacial Elite death bubble, etc) becoming increasingly bright after spawning repeatedly.
