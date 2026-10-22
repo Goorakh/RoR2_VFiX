@@ -22,7 +22,10 @@ namespace VFiX.PooledEffectStart
             }
             else
             {
+#if DEBUG
                 Log.Warning($"No light reference, light range will not be restored: {Util.GetGameObjectHierarchyName(gameObject)}");
+#endif
+                enabled = false;
             }
         }
 

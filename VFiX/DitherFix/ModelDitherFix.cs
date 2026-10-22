@@ -6,16 +6,17 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.Rendering;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace VFiX.DitherFix
 {
-    static class ModelDitherFix
+    internal static class ModelDitherFix
     {
-        static readonly int _FadeOn = Shader.PropertyToID("_FadeOn");
+        private static readonly int _FadeOn = Shader.PropertyToID("_FadeOn");
 
         [SystemInitializer(typeof(SkinCatalog), typeof(BodyCatalog), typeof(ItemDisplayRuleSet))]
-        static void Init()
+        private static void Init()
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
 
@@ -44,15 +45,13 @@ namespace VFiX.DitherFix
 
                             IEnumerator loadSkinParamsAsync(AssetReferenceT<SkinDefParams> skinParamsReference)
                             {
-                                AsyncOperationHandle<SkinDefParams> skinParamsLoad = AssetAsyncReferenceManager<SkinDefParams>.LoadAsset(skinParamsReference);
+                                AsyncOperationHandle<SkinDefParams> skinParamsLoad = AssetAsyncReferenceManager<SkinDefParams>.LoadAsset(skinParamsReference, AsyncReferenceHandleUnloadType.Preload);
                                 yield return skinParamsLoad;
 
-                                if (skinParamsLoad.Status == AsyncOperationStatus.Succeeded && skinParamsLoad.Result)
+                                if (skinParamsLoad.IsValid() && skinParamsLoad.Status == AsyncOperationStatus.Succeeded && skinParamsLoad.Result)
                                 {
                                     yield return handleSkinParamsAsync(skinParamsLoad.Result);
                                 }
-
-                                AssetAsyncReferenceManager<SkinDefParams>.UnloadAsset(skinParamsReference);
                             }
                         }
                     }
@@ -66,57 +65,67 @@ namespace VFiX.DitherFix
 
             foreach (ItemDisplayRuleSet itemDisplayRuleSet in ItemDisplayRuleSet.instancesList)
             {
+                foreach (ItemDisplayRuleSet.NamedRuleGroup namedRuleGroup in itemDisplayRuleSet.namedItemRuleGroups)
+                {
+                    handleDisplayRuleGroup(namedRuleGroup.displayRuleGroup);
+                }
+
                 foreach (ItemDisplayRuleSet.KeyAssetRuleGroup keyAssetRuleGroup in itemDisplayRuleSet.keyAssetRuleGroups)
                 {
-                    if (!keyAssetRuleGroup.displayRuleGroup.isEmpty)
+                    handleDisplayRuleGroup(keyAssetRuleGroup.displayRuleGroup);
+                }
+
+                void handleDisplayRuleGroup(in DisplayRuleGroup displayRuleGroup)
+                {
+                    if (displayRuleGroup.isEmpty)
                     {
-                        foreach (ItemDisplayRule rule in keyAssetRuleGroup.displayRuleGroup.rules)
+                        return;
+                    }
+
+                    foreach (ItemDisplayRule rule in displayRuleGroup.rules)
+                    {
+                        if (rule.followerPrefab)
                         {
-                            if (rule.followerPrefab)
+                            loadCoroutine.Add(handleDisplayPrefabAsync(rule.followerPrefab));
+                        }
+                        else if (rule.followerPrefabAddress != null && rule.followerPrefabAddress.RuntimeKeyIsValid())
+                        {
+                            if (loadedAssets.Add(rule.followerPrefabAddress.RuntimeKey.ToString()))
                             {
-                                loadCoroutine.Add(handleDisplayPrefabAsync(rule.followerPrefab));
-                            }
-                            else if (rule.followerPrefabAddress != null && rule.followerPrefabAddress.RuntimeKeyIsValid())
-                            {
-                                if (loadedAssets.Add(rule.followerPrefabAddress.RuntimeKey.ToString()))
+                                loadCoroutine.Add(loadDisplayPrefabAsync(rule.followerPrefabAddress));
+
+                                IEnumerator loadDisplayPrefabAsync(AssetReferenceT<GameObject> displayPrefabReference)
                                 {
-                                    loadCoroutine.Add(loadDisplayPrefabAsync(rule.followerPrefabAddress));
+                                    AsyncOperationHandle<GameObject> displayPrefabLoad = AssetAsyncReferenceManager<GameObject>.LoadAsset(displayPrefabReference, AsyncReferenceHandleUnloadType.Preload);
+                                    yield return displayPrefabLoad;
 
-                                    IEnumerator loadDisplayPrefabAsync(AssetReferenceT<GameObject> displayPrefabReference)
+                                    if (displayPrefabLoad.IsValid() && displayPrefabLoad.Status == AsyncOperationStatus.Succeeded && displayPrefabLoad.Result)
                                     {
-                                        AsyncOperationHandle<GameObject> displayPrefabLoad = AssetAsyncReferenceManager<GameObject>.LoadAsset(displayPrefabReference);
-                                        yield return displayPrefabLoad;
-
-                                        if (displayPrefabLoad.Status == AsyncOperationStatus.Succeeded && displayPrefabLoad.Result)
-                                        {
-                                            yield return handleDisplayPrefabAsync(displayPrefabLoad.Result);
-                                        }
-
-                                        AssetAsyncReferenceManager<GameObject>.UnloadAsset(displayPrefabReference);
+                                        yield return handleDisplayPrefabAsync(displayPrefabLoad.Result);
                                     }
                                 }
                             }
+                        }
 
-                            IEnumerator handleDisplayPrefabAsync(GameObject displayPrefab)
+                        IEnumerator handleDisplayPrefabAsync(GameObject displayPrefab)
+                        {
+                            CharacterModel.RendererInfo[] rendererInfos = [];
+                            if (displayPrefab.TryGetComponent(out ItemDisplay itemDisplay) &&
+                                itemDisplay.rendererInfos != null && itemDisplay.rendererInfos.Length > 0)
                             {
-                                CharacterModel.RendererInfo[] rendererInfos = [];
-                                if (displayPrefab.TryGetComponent(out ItemDisplay itemDisplay) &&
-                                    itemDisplay.rendererInfos != null && itemDisplay.rendererInfos.Length > 0)
-                                {
-                                    rendererInfos = itemDisplay.rendererInfos;
-                                }
+                                rendererInfos = itemDisplay.rendererInfos;
+                            }
 
-                                if (rendererInfos.Length > 0)
-                                {
-                                    yield return handleRendererInfosAsync(itemDisplay.rendererInfos);
-                                }
+                            if (rendererInfos.Length > 0)
+                            {
+                                yield return handleRendererInfosAsync(itemDisplay.rendererInfos);
                             }
                         }
                     }
                 }
             }
 
-            IEnumerator handleRendererInfosAsync(IEnumerable<CharacterModel.RendererInfo> rendererInfos)
+            IEnumerator handleRendererInfosAsync(CharacterModel.RendererInfo[] rendererInfos)
             {
                 ParallelCoroutine loadMaterialsCoroutine = new ParallelCoroutine();
 
@@ -140,35 +149,48 @@ namespace VFiX.DitherFix
 
             IEnumerator loadMaterialAsync(AssetReferenceT<Material> materialReference)
             {
-                AsyncOperationHandle<Material> materialLoad = AssetAsyncReferenceManager<Material>.LoadAsset(materialReference);
+                AsyncOperationHandle<Material> materialLoad = AssetAsyncReferenceManager<Material>.LoadAsset(materialReference, AsyncReferenceHandleUnloadType.AtWill);
                 yield return materialLoad;
 
-                if (materialLoad.Status == AsyncOperationStatus.Succeeded && materialLoad.Result)
+                bool fixedDither = false;
+                if (materialLoad.IsValid() && materialLoad.Status == AsyncOperationStatus.Succeeded && materialLoad.Result)
                 {
-                    handleMaterial(materialLoad.Result);
+                    fixedDither = handleMaterial(materialLoad.Result);
                 }
 
-                AssetAsyncReferenceManager<Material>.UnloadAsset(materialReference);
+                if (!fixedDither)
+                {
+                    // Keep all modified materials in memory, since unloading them means our changes will be lost.
+                    AssetAsyncReferenceManager<Material>.UnloadAsset(materialReference);
+                }
             }
 
-            void handleMaterial(Material material)
+            bool handleMaterial(Material material)
             {
                 if (!material)
-                    return;
+                {
+                    return false;
+                }
 
                 Shader shader = material.shader;
                 if (!shader)
-                    return;
+                {
+                    return false;
+                }
 
                 if (!handledMaterials.Add(material))
-                    return;
+                {
+                    return false;
+                }
 
                 bool fixedDither = false;
-                if (shader.keywordSpace.FindKeyword("DITHER").isValid)
+
+                LocalKeyword ditherKeyword = shader.keywordSpace.FindKeyword("DITHER");
+                if (ditherKeyword.isValid)
                 {
-                    if (!material.IsKeywordEnabled("DITHER"))
+                    if (!material.IsKeywordEnabled(ditherKeyword))
                     {
-                        material.EnableKeyword("DITHER");
+                        material.EnableKeyword(ditherKeyword);
                         fixedDither = true;
 
                         Log.Debug($"Enabled dither keyword for {material.name}");
@@ -190,6 +212,8 @@ namespace VFiX.DitherFix
                 {
                     numFixedMaterials++;
                 }
+
+                return fixedDither;
             }
 
             IEnumerator runLoadCoroutine()

@@ -56,7 +56,7 @@ namespace VFiX.PooledEffectStart
 
             foreach (IEffectRestarter restarter in _restarters)
             {
-                if (restarter == null || (restarter is UnityEngine.Object restarterObject && !restarterObject))
+                if (restarter == null || (restarter is Behaviour restarterBehaviour && (!restarterBehaviour || !restarterBehaviour.enabled)))
                     continue;
 
                 restarter.Restart();

@@ -13,15 +13,10 @@ namespace VFiX
             return LoadTempAssetAsync(new AssetReferenceT<T>(assetKey));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AsyncOperationHandle<T> LoadTempAssetAsync<T>(AssetReferenceT<T> assetReference) where T : UnityEngine.Object
         {
-            AsyncOperationHandle<T> loadHandle = AssetAsyncReferenceManager<T>.LoadAsset(assetReference);
-            loadHandle.Completed += handle =>
-            {
-                AssetAsyncReferenceManager<T>.UnloadAsset(assetReference);
-            };
-
-            return loadHandle;
+            return AssetAsyncReferenceManager<T>.LoadAsset(assetReference, AsyncReferenceHandleUnloadType.Preload);
         }
     }
 }

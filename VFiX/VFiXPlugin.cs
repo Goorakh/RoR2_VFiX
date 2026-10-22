@@ -1,7 +1,7 @@
 using BepInEx;
 using System.Diagnostics;
+using VFiX.Cache;
 using VFiX.GrandparentPreSpawnEffect;
-using VFiX.MeteorStrikePredictionEffect;
 using VFiX.PooledEffectCleanup;
 
 namespace VFiX
@@ -15,10 +15,10 @@ namespace VFiX
         public const string PluginName = "VFiX";
         public const string PluginVersion = "1.1.2";
 
-        static VFiXPlugin _instance;
+        private static VFiXPlugin _instance;
         internal static VFiXPlugin Instance => _instance;
 
-        void Awake()
+        private void Awake()
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
 
@@ -26,16 +26,16 @@ namespace VFiX
 
             Log.Init(Logger);
 
-            EffectPoolPreventInUsePoolClearFix.Init();
+            FileCacheManager.Init();
+
             GrandparentPreSpawnEffectFix.Init();
-            MeteorStrikePredictionEffectFix.Init();
             PooledEffectCleanupSoundFix.Init();
 
             stopwatch.Stop();
             Log.Message_NoCallerPrefix($"Initialized in {stopwatch.Elapsed.TotalMilliseconds:F0}ms");
         }
 
-        void OnDestroy()
+        private void OnDestroy()
         {
             SingletonHelper.Unassign(ref _instance, this);
         }
