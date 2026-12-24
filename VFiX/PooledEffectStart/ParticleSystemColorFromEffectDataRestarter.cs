@@ -22,7 +22,8 @@ namespace VFiX.PooledEffectStart
                     particleSystem.Clear();
                 }
 
-                _particleSystemColorFromEffectData.Start();
+                // Don't call Start here, it subscribes to OnEffectComponentReset every time it runs.
+                // That subscription already re-applies the color and restarts the particles when the effect is reset.
             }
         }
     }
