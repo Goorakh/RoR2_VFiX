@@ -13,7 +13,7 @@ namespace VFiX
         public const string PluginGUID = PluginAuthor + "." + PluginName;
         public const string PluginAuthor = "Gorakh";
         public const string PluginName = "VFiX";
-        public const string PluginVersion = "1.1.3";
+        public const string PluginVersion = "1.1.4";
 
         private static VFiXPlugin _instance;
         internal static VFiXPlugin Instance => _instance;

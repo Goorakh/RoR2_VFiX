@@ -1,3 +1,7 @@
+**1.1.4 Changes:**
+
+* Removed an old obsolete fix that could cause minor performance issues.
+
 **1.1.3 Changes:**
 
 * Updated for Hallowed Concepts.

@@ -138,7 +138,6 @@ namespace VFiX.PooledEffectStart
                     int addedRestarterComponents = 0;
                     addedRestarterComponents += tryAddRestarters<LightScaleFromParent, LightScaleFromParentRestarter>();
                     addedRestarterComponents += tryAddRestarters<ImpactEffect, ImpactEffectRestarter>();
-                    addedRestarterComponents += tryAddRestarters<ParticleSystemColorFromEffectData, ParticleSystemColorFromEffectDataRestarter>();
                     addedRestarterComponents += tryAddRestarters<CoinBehavior, CoinBehaviorRestarter>();
                     addedRestarterComponents += tryAddRestarters<VelocityRandomOnStart, VelocityRandomOnStartRestarter>();
                     addedRestarterComponents += tryAddRestarters<ParticleSystemRandomColor, ParticleSystemRandomColorRestarter>();
